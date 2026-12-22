@@ -59,6 +59,8 @@ import type {
 import { VfxSystem } from './vfx';
 import { DASH_TRACKS, PolygonDashRace } from './dashRace';
 import { PolygonPopBooth } from './reflexBooth';
+import { DuckPondBooth } from './duckPond';
+import { RingTossBooth } from './ringToss';
 
 const SAVE_KEY = 'polygon_quest_save_v1';
 const RUSH_INTERVAL_SEC = 28;
@@ -74,6 +76,10 @@ class PolygonQuestGame {
   private dashDockTimer = 0;
   private reflexBooth = new PolygonPopBooth();
   private reflexDockTimer = 0;
+  private duckPond = new DuckPondBooth();
+  private duckDockTimer = 0;
+  private ringToss = new RingTossBooth();
+  private ringDockTimer = 0;
 
   private width = window.innerWidth;
   private height = window.innerHeight;
@@ -286,6 +292,12 @@ class PolygonQuestGame {
       openReflexBooth: () => {
         this.enterLevel(7);
       },
+      openDuckPond: () => {
+        this.enterLevel(8);
+      },
+      openRingToss: () => {
+        this.enterLevel(9);
+      },
       unlockAllKeys: () => {
         this.progress.keysEarned = [1, 2, 3, 4];
         this.updateTopHud();
@@ -378,6 +390,45 @@ class PolygonQuestGame {
     } else {
       window.game.state.reflexBooth = undefined;
     }
+    if (this.level === 8) {
+      window.game.state.duckPond = {
+        timeRemaining: Number(this.duckPond.timeRemaining.toFixed(1)),
+        teamScore: this.duckPond.teamScore,
+        p1Score: this.duckPond.p1Score,
+        p2Score: this.duckPond.p2Score,
+        winner: this.duckPond.finished ? this.duckPond.getWinner() : null,
+        matches: this.duckPond.matches,
+        flips: this.duckPond.flips,
+        streak: this.duckPond.streak,
+        bestStreak: this.duckPond.bestStreak,
+        ticketsEarned: this.duckPond.ticketsEarned,
+        promptTitle: this.duckPond.currentPrompt.title,
+        finished: this.duckPond.finished,
+        duckCount: this.duckPond.ducks.length,
+      };
+    } else {
+      window.game.state.duckPond = undefined;
+    }
+    if (this.level === 9) {
+      window.game.state.ringToss = {
+        timeRemaining: Number(this.ringToss.timeRemaining.toFixed(1)),
+        teamScore: this.ringToss.teamScore,
+        p1Score: this.ringToss.p1Score,
+        p2Score: this.ringToss.p2Score,
+        winner: this.ringToss.finished ? this.ringToss.getWinner() : null,
+        ringers: this.ringToss.ringers,
+        tosses: this.ringToss.tosses,
+        streak: this.ringToss.streak,
+        bestStreak: this.ringToss.bestStreak,
+        ticketsEarned: this.ringToss.ticketsEarned,
+        promptText: this.ringToss.currentPrompt.text,
+        targetCoord: { x: this.ringToss.currentPrompt.targetGx, y: this.ringToss.currentPrompt.targetGy },
+        finished: this.ringToss.finished,
+        stakeCount: this.ringToss.stakes.length,
+      };
+    } else {
+      window.game.state.ringToss = undefined;
+    }
   }
 
   private resize = (): void => {
@@ -452,6 +503,20 @@ class PolygonQuestGame {
       audio.unlockAndStartBgm();
       audio.play('correct');
       this.enterLevel(7);
+    });
+
+    // Midway Carnival Duck Pond button in Hub
+    document.getElementById('btn-duck-pond')?.addEventListener('click', () => {
+      audio.unlockAndStartBgm();
+      audio.play('correct');
+      this.enterLevel(8);
+    });
+
+    // Midway Carnival Ring Toss button in Hub
+    document.getElementById('btn-ring-toss')?.addEventListener('click', () => {
+      audio.unlockAndStartBgm();
+      audio.play('correct');
+      this.enterLevel(9);
     });
 
     // Midway Polygon Dash Race button in Hub (gated: 1 pass earned per completed geometry level)
@@ -597,7 +662,7 @@ class PolygonQuestGame {
             this.handleCoopAction(this.p2);
           }
         } else if (code === 'ShiftRight' || code === 'ShiftLeft') {
-          if (this.screen === 'playing' && this.level === 7) {
+          if (this.screen === 'playing' && (this.level === 7 || this.level === 8 || this.level === 9)) {
             if (this.playerMode === 1) {
               this.p1.active = true;
               this.handleCoopAction(this.p1);
@@ -630,7 +695,7 @@ class PolygonQuestGame {
     if (mode === 1) {
       this.p2.active = false;
       this.p2.heldPieceId = null;
-    } else if (this.screen === 'playing' && this.level === 7) {
+    } else if (this.screen === 'playing' && (this.level === 7 || this.level === 8 || this.level === 9)) {
       this.p2.active = true;
     }
     this.syncPlayerModeUi();
@@ -643,6 +708,10 @@ class PolygonQuestGame {
         this.dashRace.playerCount = mode;
       } else if (this.level === 7) {
         this.reflexBooth.playerCount = mode;
+      } else if (this.level === 8) {
+        this.duckPond.playerCount = mode;
+      } else if (this.level === 9) {
+        this.ringToss.playerCount = mode;
       }
       this.renderCoopFooter();
       this.renderDock();
@@ -666,6 +735,14 @@ class PolygonQuestGame {
     const reflexTitle = document.getElementById('reflex-hub-title');
     if (reflexTitle) {
       reflexTitle.textContent = isOne ? '🎯 Polygon Pop! (1-Player Solo)' : '🎯 Polygon Pop! (2-Player)';
+    }
+    const duckTitle = document.getElementById('duck-hub-title');
+    if (duckTitle) {
+      duckTitle.textContent = isOne ? '🦆 Duck Pond (1-Player Solo)' : '🦆 Duck Pond (2-Player)';
+    }
+    const ringTitle = document.getElementById('ring-hub-title');
+    if (ringTitle) {
+      ringTitle.textContent = isOne ? '⭕ Ring Toss (1-Player Solo)' : '⭕ Ring Toss (2-Player)';
     }
   }
 
@@ -797,7 +874,29 @@ class PolygonQuestGame {
     let p1Html = '';
     let p2Html = '';
 
-    if (lvl === 7) {
+    if (lvl === 9) {
+      p1Html = `
+        <span class="player-tag p1">P1</span>
+        <kbd class="kbd-key" data-codes="KeyW,KeyA,KeyS,KeyD${isOne ? ',ArrowUp,ArrowDown,ArrowLeft,ArrowRight' : ''}">${isOne ? 'WASD / Arrows' : 'WASD'}</kbd><span class="kbd-act">Aim Grid</span>
+        <kbd class="kbd-key" data-codes="Space,KeyE${isOne ? ',Enter,ShiftLeft,ShiftRight' : ''}">Space / E</kbd><span class="kbd-act">Toss Ring (or Click)</span>
+      `;
+      p2Html = `
+        <span class="player-tag p2">P2</span>
+        <kbd class="kbd-key" data-codes="ArrowUp,ArrowDown,ArrowLeft,ArrowRight">↑↓←→</kbd><span class="kbd-act">Aim Grid</span>
+        <kbd class="kbd-key" data-codes="Enter,Slash,ShiftLeft,ShiftRight">Enter / Shift</kbd><span class="kbd-act">Toss Ring</span>
+      `;
+    } else if (lvl === 8) {
+      p1Html = `
+        <span class="player-tag p1">P1</span>
+        <kbd class="kbd-key" data-codes="KeyW,KeyA,KeyS,KeyD${isOne ? ',ArrowUp,ArrowDown,ArrowLeft,ArrowRight' : ''}">${isOne ? 'WASD / Arrows' : 'WASD'}</kbd><span class="kbd-act">Aim Duck</span>
+        <kbd class="kbd-key" data-codes="Space,KeyE${isOne ? ',Enter,ShiftLeft,ShiftRight' : ''}">Space / E</kbd><span class="kbd-act">Flip Duck (or Click)</span>
+      `;
+      p2Html = `
+        <span class="player-tag p2">P2</span>
+        <kbd class="kbd-key" data-codes="ArrowUp,ArrowDown,ArrowLeft,ArrowRight">↑↓←→</kbd><span class="kbd-act">Aim Duck</span>
+        <kbd class="kbd-key" data-codes="Enter,Slash,ShiftLeft,ShiftRight">Enter / Shift</kbd><span class="kbd-act">Flip Duck</span>
+      `;
+    } else if (lvl === 7) {
       p1Html = `
         <span class="player-tag p1">P1</span>
         <kbd class="kbd-key" data-codes="KeyW,KeyA,KeyS,KeyD${isOne ? ',ArrowUp,ArrowDown,ArrowLeft,ArrowRight' : ''}">${isOne ? 'WASD / Arrows' : 'WASD'}</kbd><span class="kbd-act">Aim</span>
@@ -992,6 +1091,86 @@ class PolygonQuestGame {
     };
   }
 
+  private getDuckPondCallbacks() {
+    return {
+      onFlipStart: (_player: 1 | 2, sx: number, sy: number) => {
+        audio.playWaterSplash(false);
+        this.vfx.spawnBurst(sx, sy + 6, 8, ['#ffffff', '#6ce5f5', '#ffd93d']);
+      },
+      onMatch: (
+        _player: 1 | 2,
+        sx: number,
+        sy: number,
+        baseTickets: number,
+        _pointsEarned: number,
+        streak: number,
+        shapeName: string
+      ) => {
+        audio.playDuckMatchChime(streak);
+        this.awardTickets(baseTickets, { x: sx, y: sy });
+        this.vfx.spawnBurst(sx, sy, 24, ['#ffd166', '#6ce5f5', '#2eb872', '#ffffff']);
+        this.vfx.spawnFloatingText(
+          sx,
+          sy - 40,
+          streak >= 2 ? `🦆 ${shapeName}! 🔥 ${streak}x` : `🦆 ${shapeName}!`,
+          '#ffd166'
+        );
+        this.renderDock();
+      },
+      onMismatch: (_player: 1 | 2, sx: number, sy: number, revealedLabel: string) => {
+        audio.playDuckQuack();
+        audio.playWaterSplash(false);
+        this.vfx.spawnFloatingText(sx, sy - 24, `Quack! ${revealedLabel}`, '#ff9f68');
+        this.renderDock();
+      },
+      onFinish: () => {
+        audio.play('key_fanfare');
+        const b = this.getBoardRect();
+        this.vfx.spawnBurst(b.x + b.w / 2, b.y + b.h * 0.45, 40, ['#ffd93d', '#6ce5f5', '#2eb872', '#ffffff']);
+        this.renderDock();
+      },
+    };
+  }
+
+  private getRingTossCallbacks() {
+    return {
+      onThrow: (player: 1 | 2, _sx: number, _sy: number) => {
+        audio.playRingWhoosh(player);
+      },
+      onRinger: (
+        _player: 1 | 2,
+        sx: number,
+        sy: number,
+        baseTickets: number,
+        _pointsEarned: number,
+        streak: number,
+        coordText: string
+      ) => {
+        audio.playStakeClink(streak);
+        this.awardTickets(baseTickets, { x: sx, y: sy });
+        this.vfx.spawnBurst(sx, sy, 26, ['#ffd166', '#7bf1a8', '#ff6b6b', '#ffffff']);
+        this.vfx.spawnFloatingText(
+          sx,
+          sy - 40,
+          streak >= 2 ? `⭕ RINGER ${coordText}! 🔥 ${streak}x` : `⭕ RINGER ${coordText}!`,
+          '#ffd166'
+        );
+        this.renderDock();
+      },
+      onMiss: (_player: 1 | 2, sx: number, sy: number, coordText: string) => {
+        audio.playRingBounce();
+        this.vfx.spawnFloatingText(sx, sy - 18, `${coordText} — Try again!`, '#ff9f68');
+        this.renderDock();
+      },
+      onFinish: () => {
+        audio.play('key_fanfare');
+        const b = this.getBoardRect();
+        this.vfx.spawnBurst(b.x + b.w / 2, b.y + b.h * 0.45, 40, ['#ffd166', '#4ecdc4', '#9b5de5', '#ffffff']);
+        this.renderDock();
+      },
+    };
+  }
+
   private triggerHint(): void {
     let text = 'Explore the carnival midway, pick any challenge tent, or open the Park Builder!';
     if (this.screen === 'playing') {
@@ -1003,6 +1182,10 @@ class PolygonQuestGame {
         text = 'P1 jumps with W / Space / E (or tap top lane). P2 jumps with ↑ / Enter / Shift (or tap bottom lane). Leap over spikes & grab Golden Star Orbs!';
       } else if (this.level === 7) {
         text = `${this.reflexBooth.currentRule.label} — ${this.reflexBooth.currentRule.shortHint} Throw balls! (P1: WASD + Space/E or Click • P2: Arrows + Enter/Shift)`;
+      } else if (this.level === 8) {
+        text = `🦆 ${this.duckPond.currentPrompt.title} — ${this.duckPond.currentPrompt.hint}`;
+      } else if (this.level === 9) {
+        text = `⭕ ${this.ringToss.currentPrompt.text} — ${this.ringToss.currentPrompt.hint}`;
       } else if (this.level === 5) {
         const c = evaluateParkChecklist(this.placedAttractions);
         if (!c.hasTriangleCoaster) {
@@ -1173,10 +1356,15 @@ class PolygonQuestGame {
     this.elDock.classList.add('visible');
     this.elCoopFooter.classList.add('visible');
 
-    // Reset cursors near center of board (or inside Reflex Booth play area)
+    // Reset cursors near center of board (or inside Midway Booth play area)
     const b = this.getBoardRect();
-    if (id === 7) {
-      const play = this.reflexBooth.getPlayArea(b);
+    if (id === 7 || id === 8 || id === 9) {
+      const play =
+        id === 7
+          ? this.reflexBooth.getPlayArea(b)
+          : id === 8
+          ? this.duckPond.getPlayArea(b)
+          : this.ringToss.getPlayArea(b);
       this.p1.x = play.x + play.w * (this.playerMode === 1 ? 0.5 : 0.34);
       this.p1.y = play.y + play.h * 0.52;
       this.p2.x = play.x + play.w * 0.66;
@@ -1269,6 +1457,12 @@ class PolygonQuestGame {
     } else if (this.level === 7) {
       this.reflexBooth.reset(this.playerMode);
       this.reflexDockTimer = 0;
+    } else if (this.level === 8) {
+      this.duckPond.reset(this.playerMode);
+      this.duckDockTimer = 0;
+    } else if (this.level === 9) {
+      this.ringToss.reset(this.playerMode);
+      this.ringDockTimer = 0;
     }
 
     this.renderDock();
@@ -2132,6 +2326,188 @@ class PolygonQuestGame {
         audio.play('click');
         this.openHub();
       });
+      return;
+    }
+
+    if (this.level === 8) {
+      const dp = this.duckPond;
+      const summary = dp.getSummary();
+      const allFour = this.progress.keysEarned.length >= 4;
+      const nextLevel = ([1, 2, 3, 4] as const).find((k) => !this.progress.keysEarned.includes(k)) ?? 1;
+      const isOne = dp.playerCount === 1;
+
+      if (dp.finished) {
+        const w = summary.winner;
+        const winBanner = `<div class="winner-dock-banner ${isOne || w === 1 ? 'p1' : w === 2 ? 'p2' : 'tie'}">
+          ${
+            isOne
+              ? '🏆 DUCK POND COMPLETE!'
+              : w === 1
+              ? '🏆 PLAYER 1 WINS!'
+              : w === 2
+              ? '🏆 PLAYER 2 WINS!'
+              : "🤝 IT'S A TIE!"
+          }
+        </div>`;
+        dock.innerHTML = `
+          <span class="mission-tag">DUCK POND RESULTS • 45s COMPLETE!</span>
+          <h3 class="dock-title">🦆 Duck Pond Summary</h3>
+          ${winBanner}
+          <div class="feedback-box visible good">
+            <strong>${isOne ? 'Final Score' : 'Team Score'}:</strong> ${summary.teamScore} pts<br/>
+            <strong>Bonus Tickets Earned:</strong> +${summary.ticketsEarned} 🎟️
+          </div>
+          <div class="selected-ride-bar" style="background:#e2f9ff;border-color:#137676;color:#104f57">
+            <span>🦆 Matches: <strong>${summary.matches}</strong> (${summary.accuracy}%)</span>
+            <span>🔥 Best Streak: <strong>${summary.bestStreak}</strong></span>
+          </div>
+          <div class="selected-ride-bar ${w === 1 || w === 'tie' ? 'winner-highlight' : ''}" style="background:#ffe7e5;border-color:#c4362f;color:#7a1c17">
+            <span><strong>${w === 1 || w === 'tie' ? '👑 ' : ''}P1 (Coral):</strong> ${summary.p1Score} pts (${summary.p1Matches} matches)</span>
+          </div>
+          ${
+            isOne
+              ? ''
+              : `<div class="selected-ride-bar ${w === 2 || w === 'tie' ? 'winner-highlight' : ''}">
+                  <span><strong>${w === 2 || w === 'tie' ? '👑 ' : ''}P2 (Teal):</strong> ${summary.p2Score} pts (${summary.p2Matches} matches)</span>
+                </div>`
+          }
+          <div class="action-row">
+            <button id="btn-duck-again" class="btn btn-teal" style="flex:1">🦆 Play Again!</button>
+            <button id="btn-duck-next" class="btn btn-mint btn-sm">${allFour ? 'Park Builder' : `Level ${nextLevel}`}</button>
+            <button id="btn-duck-hub" class="btn btn-cream btn-sm">Hub</button>
+          </div>
+        `;
+      } else {
+        dock.innerHTML = `
+          <span class="mission-tag">DUCK POND • ⏱ ${dp.timeRemaining.toFixed(1)}s • ROUND ${dp.roundNumber}</span>
+          <h3 class="dock-title">🦆 Carnival Duck Pond (${isOne ? '1P' : '2P'})</h3>
+          <div class="feedback-box visible info" style="background:#fff6d6;border-color:#c98a09;color:#2b2342">
+            <strong>Target: ${dp.currentPrompt.title}</strong><br/>
+            <span style="font-size:12px;font-weight:600">Click/tap floating ducks (or press Space/Enter) to flip them and reveal hidden polygon badges!</span>
+          </div>
+          <div class="selected-ride-bar" style="background:#e2f9ff;border-color:#137676;color:#104f57">
+            <span>🦆 Matches: <strong>${dp.matches}</strong></span>
+            <span>🔥 Streak: <strong>${dp.streak}</strong></span>
+          </div>
+          <div class="selected-ride-bar" style="background:#ffe7e5;border-color:#c4362f;color:#7a1c17">
+            <span><strong>P1</strong>: ${dp.p1Score} pts (${dp.p1Matches})</span>
+            ${isOne ? '' : `<span><strong>P2</strong>: ${dp.p2Score} pts (${dp.p2Matches})</span>`}
+          </div>
+          <div class="feedback-box visible good">
+            Bonus Tickets: <strong>+${dp.ticketsEarned} 🎟️</strong>${this.rushActive ? ' (⚡ 2x RUSH!)' : ''}
+          </div>
+          <div class="action-row">
+            <button id="btn-duck-again" class="btn btn-cream btn-sm" style="flex:1">Restart Pond</button>
+            <button id="btn-duck-hub" class="btn btn-cream btn-sm">Back to Hub</button>
+          </div>
+        `;
+      }
+
+      document.getElementById('btn-duck-again')?.addEventListener('click', () => {
+        audio.play('correct');
+        this.duckPond.reset(this.playerMode);
+        this.duckDockTimer = 0;
+        this.renderDock();
+      });
+      document.getElementById('btn-duck-next')?.addEventListener('click', () => {
+        audio.play('correct');
+        this.enterLevel(allFour ? 5 : nextLevel);
+      });
+      document.getElementById('btn-duck-hub')?.addEventListener('click', () => {
+        audio.play('click');
+        this.openHub();
+      });
+      return;
+    }
+
+    if (this.level === 9) {
+      const rt = this.ringToss;
+      const summary = rt.getSummary();
+      const allFour = this.progress.keysEarned.length >= 4;
+      const nextLevel = ([1, 2, 3, 4] as const).find((k) => !this.progress.keysEarned.includes(k)) ?? 1;
+      const isOne = rt.playerCount === 1;
+
+      if (rt.finished) {
+        const w = summary.winner;
+        const winBanner = `<div class="winner-dock-banner ${isOne || w === 1 ? 'p1' : w === 2 ? 'p2' : 'tie'}">
+          ${
+            isOne
+              ? '🏆 RING TOSS COMPLETE!'
+              : w === 1
+              ? '🏆 PLAYER 1 WINS!'
+              : w === 2
+              ? '🏆 PLAYER 2 WINS!'
+              : "🤝 IT'S A TIE!"
+          }
+        </div>`;
+        dock.innerHTML = `
+          <span class="mission-tag">RING TOSS RESULTS • 45s COMPLETE!</span>
+          <h3 class="dock-title">⭕ Ring Toss Summary</h3>
+          ${winBanner}
+          <div class="feedback-box visible good">
+            <strong>${isOne ? 'Final Score' : 'Team Score'}:</strong> ${summary.teamScore} pts<br/>
+            <strong>Bonus Tickets Earned:</strong> +${summary.ticketsEarned} 🎟️
+          </div>
+          <div class="selected-ride-bar" style="background:#f3eaff;border-color:#6d28d9;color:#3b147a">
+            <span>⭕ Ringers: <strong>${summary.ringers}</strong> (${summary.accuracy}%)</span>
+            <span>🔥 Best Streak: <strong>${summary.bestStreak}</strong></span>
+          </div>
+          <div class="selected-ride-bar ${w === 1 || w === 'tie' ? 'winner-highlight' : ''}" style="background:#ffe7e5;border-color:#c4362f;color:#7a1c17">
+            <span><strong>${w === 1 || w === 'tie' ? '👑 ' : ''}P1 (Coral):</strong> ${summary.p1Score} pts (${summary.p1Ringers} ringers)</span>
+          </div>
+          ${
+            isOne
+              ? ''
+              : `<div class="selected-ride-bar ${w === 2 || w === 'tie' ? 'winner-highlight' : ''}">
+                  <span><strong>${w === 2 || w === 'tie' ? '👑 ' : ''}P2 (Teal):</strong> ${summary.p2Score} pts (${summary.p2Ringers} ringers)</span>
+                </div>`
+          }
+          <div class="action-row">
+            <button id="btn-ring-again" class="btn btn-mint" style="flex:1">⭕ Play Again!</button>
+            <button id="btn-ring-next" class="btn btn-gold btn-sm">${allFour ? 'Park Builder' : `Level ${nextLevel}`}</button>
+            <button id="btn-ring-hub" class="btn btn-cream btn-sm">Hub</button>
+          </div>
+        `;
+      } else {
+        dock.innerHTML = `
+          <span class="mission-tag">RING TOSS • ⏱ ${rt.timeRemaining.toFixed(1)}s • ROUND ${rt.roundNumber}</span>
+          <h3 class="dock-title">⭕ Carnival Ring Toss (${isOne ? '1P' : '2P'})</h3>
+          <div class="feedback-box visible info" style="background:#f3eaff;border-color:#6d28d9;color:#2b2342">
+            <strong>Clue: ${rt.currentPrompt.text}</strong><br/>
+            <span style="font-size:12px;font-weight:600">Aim at the (x, y) stake on the grid and click/tap (or Space/Enter) to toss a glowing ring!</span>
+          </div>
+          <div class="selected-ride-bar" style="background:#fff6d6;border-color:#c98a09;color:#6b4300">
+            <span>⭕ Ringers: <strong>${rt.ringers}</strong></span>
+            <span>🔥 Streak: <strong>${rt.streak}</strong></span>
+          </div>
+          <div class="selected-ride-bar" style="background:#ffe7e5;border-color:#c4362f;color:#7a1c17">
+            <span><strong>P1</strong>: ${rt.p1Score} pts (${rt.p1Ringers})</span>
+            ${isOne ? '' : `<span><strong>P2</strong>: ${rt.p2Score} pts (${rt.p2Ringers})</span>`}
+          </div>
+          <div class="feedback-box visible good">
+            Bonus Tickets: <strong>+${rt.ticketsEarned} 🎟️</strong>${this.rushActive ? ' (⚡ 2x RUSH!)' : ''}
+          </div>
+          <div class="action-row">
+            <button id="btn-ring-again" class="btn btn-cream btn-sm" style="flex:1">Restart Toss</button>
+            <button id="btn-ring-hub" class="btn btn-cream btn-sm">Back to Hub</button>
+          </div>
+        `;
+      }
+
+      document.getElementById('btn-ring-again')?.addEventListener('click', () => {
+        audio.play('correct');
+        this.ringToss.reset(this.playerMode);
+        this.ringDockTimer = 0;
+        this.renderDock();
+      });
+      document.getElementById('btn-ring-next')?.addEventListener('click', () => {
+        audio.play('correct');
+        this.enterLevel(allFour ? 5 : nextLevel);
+      });
+      document.getElementById('btn-ring-hub')?.addEventListener('click', () => {
+        audio.play('click');
+        this.openHub();
+      });
     }
   }
 
@@ -2551,6 +2927,30 @@ class PolygonQuestGame {
         this.p1.active = true;
         this.reflexBooth.throwBallAt(1, this.p1.x, this.p1.y, board, this.getReflexCallbacks());
       }
+      return;
+    }
+
+    // Level 8: Carnival Duck Pond — click/tap moves P1 picker ring and flips floating duck
+    if (this.level === 8) {
+      const play = this.duckPond.getPlayArea(board);
+      if (x >= board.x && x <= board.x + board.w && y >= board.y && y <= board.y + board.h) {
+        this.p1.x = Math.max(play.x + 12, Math.min(play.x + play.w - 12, x));
+        this.p1.y = Math.max(play.y + 12, Math.min(play.y + play.h - 12, y));
+        this.p1.active = true;
+        this.duckPond.pickDuckAt(1, this.p1.x, this.p1.y, board, this.rushActive, this.getDuckPondCallbacks());
+      }
+      return;
+    }
+
+    // Level 9: Carnival Ring Toss — click/tap aims P1 coordinate ring and tosses glowing ring
+    if (this.level === 9) {
+      const play = this.ringToss.getPlayArea(board);
+      if (x >= board.x && x <= board.x + board.w && y >= board.y && y <= board.y + board.h) {
+        this.p1.x = Math.max(play.x + 12, Math.min(play.x + play.w - 12, x));
+        this.p1.y = Math.max(play.y + 12, Math.min(play.y + play.h - 12, y));
+        this.p1.active = true;
+        this.ringToss.tossRingAt(1, this.p1.x, this.p1.y, board, this.getRingTossCallbacks());
+      }
     }
   }
 
@@ -2667,8 +3067,13 @@ class PolygonQuestGame {
           }
         }
       }
-    } else if (this.level === 7) {
-      const play = this.reflexBooth.getPlayArea(board);
+    } else if (this.level === 7 || this.level === 8 || this.level === 9) {
+      const play =
+        this.level === 7
+          ? this.reflexBooth.getPlayArea(board)
+          : this.level === 8
+          ? this.duckPond.getPlayArea(board)
+          : this.ringToss.getPlayArea(board);
       if (x >= play.x && x <= play.x + play.w && y >= play.y && y <= play.y + play.h) {
         this.p1.x = Math.max(play.x + 12, Math.min(play.x + play.w - 12, x));
         this.p1.y = Math.max(play.y + 12, Math.min(play.y + play.h - 12, y));
@@ -2777,6 +3182,25 @@ class PolygonQuestGame {
     // Level 7: Polygon Pop! Reflex Booth — P1 (Space/E) or P2 (Enter/Shift) throws carnival ball toward reticle
     if (this.level === 7) {
       this.reflexBooth.throwBallAt(cursor.id, cursor.x, cursor.y, this.getBoardRect(), this.getReflexCallbacks());
+      return;
+    }
+
+    // Level 8: Carnival Duck Pond — P1 (Space/E) or P2 (Enter/Shift) picks & flips floating duck
+    if (this.level === 8) {
+      this.duckPond.pickDuckAt(
+        cursor.id,
+        cursor.x,
+        cursor.y,
+        this.getBoardRect(),
+        this.rushActive,
+        this.getDuckPondCallbacks()
+      );
+      return;
+    }
+
+    // Level 9: Carnival Ring Toss — P1 (Space/E) or P2 (Enter/Shift) tosses glowing ring onto coordinate grid
+    if (this.level === 9) {
+      this.ringToss.tossRingAt(cursor.id, cursor.x, cursor.y, this.getBoardRect(), this.getRingTossCallbacks());
       return;
     }
 
@@ -2891,6 +3315,30 @@ class PolygonQuestGame {
         }
       }
 
+      // Level 8: Carnival Duck Pond simulation
+      if (this.level === 8) {
+        this.duckPond.update(dt, this.getBoardRect(), this.rushActive, this.getDuckPondCallbacks());
+        if (!this.duckPond.finished) {
+          this.duckDockTimer += dt;
+          if (this.duckDockTimer >= 0.2) {
+            this.duckDockTimer = 0;
+            this.renderDock();
+          }
+        }
+      }
+
+      // Level 9: Carnival Ring Toss simulation
+      if (this.level === 9) {
+        this.ringToss.update(dt, this.getBoardRect(), this.rushActive, this.getRingTossCallbacks());
+        if (!this.ringToss.finished) {
+          this.ringDockTimer += dt;
+          if (this.ringDockTimer >= 0.2) {
+            this.ringDockTimer = 0;
+            this.renderDock();
+          }
+        }
+      }
+
       // Passive Park Visitor Tickets in Carnival Park Builder when at least 1 ride is placed
       if (this.level === 5 && this.placedAttractions.length > 0) {
         this.parkIncomeTimer -= dt * (this.rushActive ? 2.0 : 1.0);
@@ -2929,10 +3377,18 @@ class PolygonQuestGame {
       else this.parkPopTimers.set(uid, next);
     }
 
-    // 2-player cursor / reticle movement (Levels 1-5 & 7)
+    // 2-player cursor / reticle movement (Levels 1-5 & 7-9)
     if (this.screen === 'playing' && this.level !== 6) {
-      const speed = this.level === 7 ? 450 : 340;
-      const boothPlay = this.level === 7 ? this.reflexBooth.getPlayArea(this.getBoardRect()) : null;
+      const isBooth = this.level === 7 || this.level === 8 || this.level === 9;
+      const speed = isBooth ? 450 : 340;
+      const boothPlay =
+        this.level === 7
+          ? this.reflexBooth.getPlayArea(this.getBoardRect())
+          : this.level === 8
+          ? this.duckPond.getPlayArea(this.getBoardRect())
+          : this.level === 9
+          ? this.ringToss.getPlayArea(this.getBoardRect())
+          : null;
       const moveCursor = (c: PlayerCursor, up: string, down: string, left: string, right: string) => {
         let dx = 0;
         let dy = 0;
@@ -3117,6 +3573,19 @@ class PolygonQuestGame {
         this.dashRace.render(ctx, board, this.rushActive);
       } else if (this.level === 7) {
         this.reflexBooth.render(ctx, board, this.rushActive);
+      } else if (this.level === 8) {
+        this.duckPond.render(ctx, board, this.rushActive);
+      } else if (this.level === 9) {
+        const aimCoords: { player: 1 | 2; coord: Point; color: string }[] = [];
+        const activeCursors = this.playerMode === 1 ? [this.p1] : [this.p1, this.p2];
+        for (const c of activeCursors) {
+          if (!c.active) continue;
+          const coord = this.ringToss.screenToNearestCoord(board, c.x, c.y);
+          if (coord) {
+            aimCoords.push({ player: c.id, coord, color: c.color });
+          }
+        }
+        this.ringToss.render(ctx, board, this.rushActive, aimCoords);
       }
 
       // Draw Hint Compass badge in corner of board when active
@@ -3130,15 +3599,24 @@ class PolygonQuestGame {
         ctx.restore();
       }
 
-      // Draw P1 & (if 2P) P2 Cursors / Carnival Ball-Toss Indicators (Levels 1-5 & 7)
-      if (this.level !== 6 && !(this.level === 7 && this.reflexBooth.finished)) {
+      // Draw P1 & (if 2P) P2 Cursors / Carnival Booth Indicators (Levels 1-5 & 7-9)
+      const hideBoothCursors =
+        (this.level === 7 && this.reflexBooth.finished) ||
+        (this.level === 8 && this.duckPond.finished) ||
+        (this.level === 9 && this.ringToss.finished);
+      if (this.level !== 6 && !hideBoothCursors) {
         const activeCursors = this.playerMode === 1 ? [this.p1] : [this.p1, this.p2];
         for (const c of activeCursors) {
           if (!c.active) continue;
           ctx.save();
-          if (this.level === 7) {
-            // Friendly glowing dashed carnival ball-toss landing ring with inner star
-            const cdFrac = this.reflexBooth.getCooldownFraction(c.id);
+          if (this.level === 7 || this.level === 8 || this.level === 9) {
+            // Friendly glowing dashed carnival ring indicator with inner star
+            const cdFrac =
+              this.level === 7
+                ? this.reflexBooth.getCooldownFraction(c.id)
+                : this.level === 9
+                ? this.ringToss.getCooldownFraction(c.id)
+                : 0;
             const pulse = Math.sin(this.time * 6 + c.id * 1.7) * 1.2;
             const ringRad = 19 + pulse;
             const spin = this.time * (c.id === 1 ? 0.9 : -0.9);

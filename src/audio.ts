@@ -655,6 +655,243 @@ class CarnivalAudio {
     });
   }
 
+  /**
+   * Playful water splash (filtered noise burst + bubbly droplet blips) for Duck Pond.
+   */
+  playWaterSplash(big = false): void {
+    const ctx = this.mgr.context;
+    const bus = this.mgr.sfxGain;
+    if (!ctx || !bus || this.mgr.isMuted()) return;
+
+    const now = ctx.currentTime;
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.getNoiseBuffer(ctx);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(big ? 1400 : 1100, now);
+    bp.frequency.exponentialRampToValueAtTime(420, now + (big ? 0.24 : 0.16));
+    bp.Q.value = 1.4;
+
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.001, now);
+    ng.gain.linearRampToValueAtTime(big ? 0.19 : 0.13, now + 0.014);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + (big ? 0.25 : 0.17));
+
+    noise.connect(bp);
+    bp.connect(ng);
+    ng.connect(bus);
+    noise.start(now, Math.random(), big ? 0.27 : 0.19);
+
+    // Cute water-droplet upward bubble blips
+    const blips = big ? 3 : 2;
+    for (let i = 0; i < blips; i++) {
+      const t = now + 0.02 + i * 0.042;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      const startF = 340 + i * 110 + Math.random() * 60;
+      osc.frequency.setValueAtTime(startF, t);
+      osc.frequency.exponentialRampToValueAtTime(startF * 2.1, t + 0.065);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.09, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+
+      osc.connect(g);
+      g.connect(bus);
+      osc.start(t);
+      osc.stop(t + 0.085);
+    }
+  }
+
+  /**
+   * Cheerful cartoon rubber-duck quack when flipping a non-matching duck back into the pond.
+   */
+  playDuckQuack(): void {
+    const ctx = this.mgr.context;
+    const bus = this.mgr.sfxGain;
+    if (!ctx || !bus || this.mgr.isMuted()) return;
+
+    const now = ctx.currentTime;
+    const quacks = [0, 0.115];
+    quacks.forEach((offset, idx) => {
+      const t = now + offset;
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      const base = idx === 0 ? 410 : 375;
+      osc.frequency.setValueAtTime(base, t);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.66, t + 0.085);
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1250, t);
+      bp.frequency.exponentialRampToValueAtTime(760, t + 0.085);
+      bp.Q.value = 3.2;
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.16, t + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+
+      osc.connect(bp);
+      bp.connect(g);
+      g.connect(bus);
+      osc.start(t);
+      osc.stop(t + 0.105);
+    });
+  }
+
+  /**
+   * Sparkling carnival chime + splash celebration when finding the matching Duck Pond shape.
+   */
+  playDuckMatchChime(streak: number): void {
+    this.playWaterSplash(true);
+    const ctx = this.mgr.context;
+    const bus = this.mgr.sfxGain;
+    if (!ctx || !bus || this.mgr.isMuted()) return;
+
+    const now = ctx.currentTime;
+    const shift = Math.min(12, Math.max(0, streak - 1));
+    const root = 523.25 * Math.pow(2, shift / 12);
+    const notes = [root, root * 1.25, root * 1.5, root * 2];
+    notes.forEach((freq, idx) => {
+      const t = now + idx * 0.048;
+      const osc = ctx.createOscillator();
+      osc.type = idx === notes.length - 1 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.14, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+
+      osc.connect(g);
+      g.connect(bus);
+      osc.start(t);
+      osc.stop(t + 0.3);
+    });
+  }
+
+  /**
+   * Breezy spinning ring-toss whoosh when launching a carnival ring.
+   */
+  playRingWhoosh(player: 1 | 2): void {
+    const ctx = this.mgr.context;
+    const bus = this.mgr.sfxGain;
+    if (!ctx || !bus || this.mgr.isMuted()) return;
+
+    const now = ctx.currentTime;
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.getNoiseBuffer(ctx);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(player === 1 ? 820 : 980, now);
+    bp.frequency.exponentialRampToValueAtTime(player === 1 ? 2600 : 3000, now + 0.15);
+    bp.Q.value = 2.0;
+
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.001, now);
+    ng.gain.linearRampToValueAtTime(0.11, now + 0.025);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+
+    noise.connect(bp);
+    bp.connect(ng);
+    ng.connect(bus);
+    noise.start(now, Math.random(), 0.19);
+
+    // Subtle plastic ring flick
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(player === 1 ? 320 : 380, now);
+    osc.frequency.exponentialRampToValueAtTime(player === 1 ? 640 : 740, now + 0.09);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.1, now + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+    osc.connect(g);
+    g.connect(bus);
+    osc.start(now);
+    osc.stop(now + 0.11);
+  }
+
+  /**
+   * Bright carnival ringer clink + harmonic bell chime when ringing the target geometric stake!
+   */
+  playStakeClink(streak: number): void {
+    this.mgr.playSfx('snap', { volume: 0.48, rate: 1.25 });
+    const ctx = this.mgr.context;
+    const bus = this.mgr.sfxGain;
+    if (!ctx || !bus || this.mgr.isMuted()) return;
+
+    const now = ctx.currentTime;
+    // Metallic/brass ringer clink overtones
+    const clinkFreqs = [1396.91, 2093.0, 2793.83];
+    clinkFreqs.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.13 / (idx + 1), now + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+      osc.connect(g);
+      g.connect(bus);
+      osc.start(now);
+      osc.stop(now + 0.26);
+    });
+
+    // Ascending victory chime scaled by streak
+    const shift = Math.min(12, Math.max(0, streak - 1));
+    const root = 587.33 * Math.pow(2, shift / 12);
+    [root, root * 1.25, root * 1.5].forEach((freq, idx) => {
+      const t = now + 0.045 + idx * 0.048;
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.13, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+
+      osc.connect(g);
+      g.connect(bus);
+      osc.start(t);
+      osc.stop(t + 0.26);
+    });
+  }
+
+  /**
+   * Short wooden board clack when a tossed ring misses the target stake.
+   */
+  playRingBounce(): void {
+    const ctx = this.mgr.context;
+    const bus = this.mgr.sfxGain;
+    if (!ctx || !bus || this.mgr.isMuted()) return;
+
+    const now = ctx.currentTime;
+    [0, 0.075].forEach((off, idx) => {
+      const t = now + off;
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(idx === 0 ? 220 : 175, t);
+      osc.frequency.exponentialRampToValueAtTime(95, t + 0.06);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(idx === 0 ? 0.16 : 0.09, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.068);
+
+      osc.connect(g);
+      g.connect(bus);
+      osc.start(t);
+      osc.stop(t + 0.075);
+    });
+  }
+
   toggleMute(): boolean {
     const next = !this.mgr.isMuted();
     this.mgr.setMuted(next);

@@ -1,6 +1,6 @@
 export type GameScreen = 'title' | 'hub' | 'playing' | 'celebration';
 
-export type LevelId = 1 | 2 | 3 | 4 | 5 | 6 | 7; // 1-4 = Challenge Levels, 5 = Park Builder, 6 = Dash Race, 7 = Polygon Pop! Reflex Booth
+export type LevelId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9; // 1-4 = Challenge Levels, 5 = Park Builder, 6 = Dash Race, 7 = Polygon Pop!, 8 = Duck Pond, 9 = Ring Toss
 
 export interface Point {
   x: number;
@@ -157,6 +157,37 @@ export interface GameHandle {
       activeBalls?: number;
       throws?: number;
     };
+    duckPond?: {
+      timeRemaining: number;
+      teamScore: number;
+      p1Score: number;
+      p2Score: number;
+      winner: 1 | 2 | 'tie' | null;
+      matches: number;
+      flips: number;
+      streak: number;
+      bestStreak: number;
+      ticketsEarned: number;
+      promptTitle: string;
+      finished: boolean;
+      duckCount: number;
+    };
+    ringToss?: {
+      timeRemaining: number;
+      teamScore: number;
+      p1Score: number;
+      p2Score: number;
+      winner: 1 | 2 | 'tie' | null;
+      ringers: number;
+      tosses: number;
+      streak: number;
+      bestStreak: number;
+      ticketsEarned: number;
+      promptText: string;
+      targetCoord: { x: number; y: number };
+      finished: boolean;
+      stakeCount: number;
+    };
     player: {
       p1: { x: number; y: number };
       p2: { x: number; y: number };
@@ -168,6 +199,8 @@ export interface GameHandle {
   startLevel(level: LevelId): void;
   openParkBuilder(): void;
   openReflexBooth(): void;
+  openDuckPond(): void;
+  openRingToss(): void;
   unlockAllKeys(): void;
   addTickets(amount: number): void;
   triggerRushHour(): void;
